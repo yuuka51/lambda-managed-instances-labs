@@ -8,7 +8,8 @@ from lmi_lab.runners import aws_runner
 
 
 class DummyResult:
-    diff_path = Path("/tmp/lmi_lab/out/diff_duckdb.csv")
+    def __init__(self, diff_path: Path) -> None:
+        self.diff_path = diff_path
 
     def to_dict(self) -> dict:
         return {"engine": "duckdb", "diff_path": str(self.diff_path)}
@@ -24,9 +25,10 @@ def test_run_event_memray_missing_reports_failure(monkeypatch) -> None:
     def fake_upload_file(_bucket: str, key: str, _src: Path) -> None:
         uploaded.append(key)
 
-    def fake_run_compare(_cfg, _engine):
-        DummyResult.diff_path.write_text("key,status,changed_columns\n", encoding="utf-8")
-        return DummyResult()
+    def fake_run_compare(cfg, _engine):
+        diff_path = cfg.outdir / "diff_duckdb.csv"
+        diff_path.write_text("key,status,changed_columns\n", encoding="utf-8")
+        return DummyResult(diff_path)
 
     monkeypatch.setattr(aws_runner, "download_file", fake_download_file)
     monkeypatch.setattr(aws_runner, "upload_file", fake_upload_file)
@@ -46,8 +48,8 @@ def test_run_event_memray_missing_reports_failure(monkeypatch) -> None:
         {
             "action": "compare",
             "bucket": "b",
-            "before_key": "before.tsv",
-            "after_key": "after.tsv",
+            "before_key": "datasets/before.tsv",
+            "after_key": "datasets/after.tsv",
             "out_prefix": "results/test",
             "engines": "duckdb",
             "memray": True,
@@ -69,9 +71,10 @@ def test_run_event_memray_writes_real_artifact(monkeypatch) -> None:
     def fake_upload_file(_bucket: str, key: str, _src: Path) -> None:
         uploaded.append(key)
 
-    def fake_run_compare(_cfg, _engine):
-        DummyResult.diff_path.write_text("key,status,changed_columns\n", encoding="utf-8")
-        return DummyResult()
+    def fake_run_compare(cfg, _engine):
+        diff_path = cfg.outdir / "diff_duckdb.csv"
+        diff_path.write_text("key,status,changed_columns\n", encoding="utf-8")
+        return DummyResult(diff_path)
 
     class FakeTracker:
         def __init__(self, output_path: str) -> None:
@@ -93,8 +96,8 @@ def test_run_event_memray_writes_real_artifact(monkeypatch) -> None:
         {
             "action": "compare",
             "bucket": "b",
-            "before_key": "before.tsv",
-            "after_key": "after.tsv",
+            "before_key": "datasets/before.tsv",
+            "after_key": "datasets/after.tsv",
             "out_prefix": "results/test",
             "engines": "duckdb",
             "memray": True,
