@@ -153,6 +153,16 @@ S3入出力:
 2. ローカルと同じ compare/benchmark 実行
 3. `diff/benchmark/summary` を S3へアップロード
 
+### Lambda入力の許可境界
+
+Lambdaハンドラーはイベントの `bucket` / `before_key` / `after_key` / `out_prefix` を検証する。次の環境変数が必須(未設定なら全イベントを拒否)。
+
+- `LMI_ALLOWED_BUCKETS`(または `LMI_BUCKET`): 許可バケット(カンマ区切り)。イベントの `bucket` は省略可、指定時は許可値のみ。
+- `LMI_ALLOWED_INPUT_PREFIXES`: 入力キーの許可プレフィックス(既定 `datasets/`)
+- `LMI_ALLOWED_OUTPUT_PREFIXES`: 出力プレフィックスの許可値(既定 `results/`)
+
+`..`、先頭 `/`、`//` を含むキーは拒否する。
+
 ## CloudFormationで再現環境を作成
 
 `infra/cfn/ec2-s3-ssm.yml` で VPC / S3 / EC2 / SSM / VPCエンドポイント / IAM を一括作成できます。

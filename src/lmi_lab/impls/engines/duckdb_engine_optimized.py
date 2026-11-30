@@ -1,8 +1,32 @@
 from __future__ import annotations
 
+import re
+
 from lmi_lab.core.config import RunConfig
 from lmi_lab.core.metrics import Timer, peak_rss_mb
 from lmi_lab.core.schema import CompareResult
+
+
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _quote_primary_keys(con, config: RunConfig) -> list[str]:
+    """SQLへ連結する前に、安全な識別子かつ入力列に実在するキーだけを通す。"""
+    if not config.primary_keys:
+        raise ValueError("primary_keys must not be empty")
+    for col in config.primary_keys:
+        if not isinstance(col, str) or not _IDENTIFIER.fullmatch(col):
+            raise ValueError(f"unsafe primary key identifier: {col!r}")
+    for path in (config.before, config.after):
+        cursor = con.execute(
+            "SELECT * FROM read_csv_auto(?, delim=?, header=true, all_varchar=true) LIMIT 0",
+            [str(path), config.delimiter],
+        )
+        columns = {d[0] for d in cursor.description}
+        missing = [c for c in config.primary_keys if c not in columns]
+        if missing:
+            raise ValueError(f"primary keys not found in {path.name}: {', '.join(missing)}")
+    return [f'"{c}"' for c in config.primary_keys]
 
 
 def run_compare(config: RunConfig) -> CompareResult:
@@ -15,7 +39,7 @@ def run_compare(config: RunConfig) -> CompareResult:
     con = duckdb.connect()
     
     # Primary keys for join
-    pk_cols = config.primary_keys
+    pk_cols = _quote_primary_keys(con, config)
     pk_join = " AND ".join(f"b.{col} = a.{col}" for col in pk_cols)
     pk_concat = " || '||' || ".join(f"COALESCE(b.{col}, a.{col}, '')" for col in pk_cols)
     
